@@ -25,3 +25,7 @@ http://localhost:3000
 ```
 
 macOS Finder 中也可以双击 `启动机会雷达.command` 启动。
+
+## 动量交易云端扫描
+
+仓库包含一个独立的GitHub Actions任务，在美股交易日开盘后40分钟扫描全市场，并把报告同步到Google文档。配置方法和风控限制见 [docs/momentum-cloud-setup.md](docs/momentum-cloud-setup.md)。

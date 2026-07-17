@@ -1,0 +1,86 @@
+name: 动量交易云端扫描
+
+on:
+  schedule:
+    - cron: "10 10 * * 1-5"
+      timezone: "America/New_York"
+    - cron: "16 10 * * 1-5"
+      timezone: "America/New_York"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 扫描阶段
+        required: true
+        default: primary
+        type: choice
+        options:
+          - primary
+          - recheck
+
+permissions:
+  contents: read
+
+concurrency:
+  group: momentum-scan
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 配置Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: 安装依赖
+        run: npm ci
+
+      - name: 确定扫描阶段
+        id: stage
+        shell: bash
+        run: |
+          mode="${{ inputs.mode }}"
+          if [[ "${{ github.event_name }}" == "schedule" ]]; then
+            if [[ "${{ github.event.schedule }}" == "16 10 * * 1-5" ]]; then
+              mode="recheck"
+            else
+              mode="primary"
+            fi
+          fi
+          echo "mode=${mode:-primary}" >> "$GITHUB_OUTPUT"
+
+      - name: 扫描全市场并同步Google文档
+        env:
+          ALPACA_API_KEY_ID: ${{ secrets.ALPACA_API_KEY_ID }}
+          ALPACA_API_SECRET_KEY: ${{ secrets.ALPACA_API_SECRET_KEY }}
+          ALPACA_FEED: ${{ vars.ALPACA_FEED || 'iex' }}
+          GOOGLE_SERVICE_ACCOUNT_JSON_BASE64: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON_BASE64 }}
+          GOOGLE_DOC_ID: 1G9Y8nuAzHL-e_L0VKuxhHs7r37j6AEDN95y80QGzf1w
+          GOOGLE_STRATEGY_TAB: Tab 1
+          GOOGLE_REPORT_TAB: 自动扫描报告
+        run: node scripts/run-momentum-scan.mjs --mode "${{ steps.stage.outputs.mode }}"
+
+      - name: 写入GitHub运行摘要
+        if: always()
+        shell: bash
+        run: |
+          if [[ -f momentum-report.md ]]; then
+            cat momentum-report.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "扫描未生成报告文件。" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: 保存报告副本
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: momentum-report-${{ github.run_id }}
+          path: momentum-report.md
+          if-no-files-found: warn
+          retention-days: 90

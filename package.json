@@ -7,7 +7,9 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "momentum:scan": "node scripts/run-momentum-scan.mjs",
+    "momentum:test": "node --test scripts/momentum/*.test.mjs"
   },
   "dependencies": {
     "@tailwindcss/postcss": "^4.1.11",
